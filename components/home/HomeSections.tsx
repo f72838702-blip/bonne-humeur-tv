@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { CalendarDays, Newspaper, Tv, ArrowRight } from "lucide-react";
+import { CalendarDays, Newspaper, SquarePlay, ArrowRight } from "lucide-react";
 import HeroPlayer from "@/components/home/HeroPlayer";
 import VideosGrid from "@/components/home/VideosGrid";
 import B2BCta from "@/components/home/B2BCta";
@@ -100,11 +100,24 @@ export default function HomeSections({
                 {data.featuredVideo ? (
                   <HeroPlayer video={data.featuredVideo} />
                 ) : (
-                  <EmptyState
-                    icon={Tv}
-                    title="La Web TV est en cours de préparation"
-                    description="Les premières émissions officielles de Bonne Humeur Média arrivent bientôt. Revenez très vite !"
-                  />
+                  <Link
+                    href="/videos"
+                    className="group flex h-full min-h-48 flex-col items-center justify-center rounded-2xl border border-neutral-200 bg-surface px-6 py-10 text-center transition-colors hover:border-guinea-red/40 dark:border-white/10 dark:bg-night-800"
+                  >
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-guinea-red/10 text-guinea-red">
+                      <SquarePlay className="h-6 w-6" />
+                    </span>
+                    <h3 className="mt-4 font-display text-lg font-bold text-neutral-900 dark:text-neutral-50">
+                      Vidéos de la rédaction
+                    </h3>
+                    <p className="mt-1.5 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
+                      Retrouvez toutes les vidéos officielles de Bonne Humeur Média.
+                    </p>
+                    <span className="mt-5 flex items-center gap-1.5 text-sm font-bold text-guinea-red">
+                      Voir les vidéos
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </Link>
                 )}
               </Reveal>
 
