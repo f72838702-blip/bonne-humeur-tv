@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { CalendarDays, Newspaper, SquarePlay, ArrowRight } from "lucide-react";
+import { CalendarDays, Newspaper, ArrowRight } from "lucide-react";
 import HeroPlayer from "@/components/home/HeroPlayer";
 import VideosGrid from "@/components/home/VideosGrid";
 import B2BCta from "@/components/home/B2BCta";
@@ -94,6 +94,47 @@ export default function HomeSections({
     switch (s.id) {
       case "hero": {
         const h = title ? splitTitle(title) : { head: "En ce moment sur", tail: "Bonne Humeur Média" };
+        // RÈGLE ÉDITORIALE (mission 03/12) : contenu indisponible = masqué.
+        // La carte d'attente « Vidéos de la rédaction » est SUPPRIMÉE —
+        // le héro n'affiche que des contenus réels : lecteur uniquement
+        // avec une vidéo à la une publiée, colonne Dernières actualités
+        // uniquement avec des articles publiés.
+        const heroAside = (
+          <aside className="flex h-full flex-col gap-4 rounded-2xl border border-neutral-200 bg-surface p-5 dark:border-white/10 dark:bg-night-800">
+            <h2 className="flex items-center gap-2 font-display text-sm font-extrabold uppercase tracking-widest text-guinea-red">
+              <Newspaper className="h-4 w-4" />
+              Dernières actualités
+            </h2>
+            {sideArticles.map((article) => (
+              <Link
+                key={article.slug}
+                href={`/actualites/${article.slug}`}
+                className="group rounded-xl p-3 transition-colors hover:bg-neutral-100 dark:hover:bg-white/5"
+              >
+                {article.categories && (
+                  <span className="text-xs font-bold uppercase tracking-wider text-catink">
+                    {article.categories.name}
+                  </span>
+                )}
+                <p className="mt-1 line-clamp-2 text-sm font-bold leading-snug transition-colors group-hover:text-guinea-red">
+                  {article.title}
+                </p>
+                {article.published_at && (
+                  <span className="mt-1.5 flex items-center gap-1 text-xs text-neutral-400">
+                    <CalendarDays className="h-3 w-3" />
+                    {formatDate(article.published_at)}
+                  </span>
+                )}
+              </Link>
+            ))}
+            <Link
+              href="/actualites"
+              className="mt-auto text-center text-sm font-bold text-guinea-red underline-offset-4 hover:underline"
+            >
+              Toutes les actualités →
+            </Link>
+          </aside>
+        );
         return (
           <section key={s.id} className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
             <Reveal>
@@ -107,75 +148,24 @@ export default function HomeSections({
                 </p>
               )}
             </Reveal>
-            <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-              <Reveal>
-                {data.featuredVideo ? (
+            {data.featuredVideo ? (
+              sideArticles.length > 0 ? (
+                <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+                  <Reveal>
+                    <HeroPlayer video={data.featuredVideo} />
+                  </Reveal>
+                  <Reveal delay={120} className="flex flex-col">
+                    {heroAside}
+                  </Reveal>
+                </div>
+              ) : (
+                <Reveal className="max-w-4xl">
                   <HeroPlayer video={data.featuredVideo} />
-                ) : (
-                  <Link
-                    href="/videos"
-                    className="group flex h-full min-h-48 flex-col items-center justify-center rounded-2xl border border-neutral-200 bg-surface px-6 py-10 text-center transition-colors hover:border-guinea-red/40 dark:border-white/10 dark:bg-night-800"
-                  >
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-guinea-red/10 text-guinea-red">
-                      <SquarePlay className="h-6 w-6" />
-                    </span>
-                    <h3 className="mt-4 font-display text-lg font-bold text-neutral-900 dark:text-neutral-50">
-                      Vidéos de la rédaction
-                    </h3>
-                    <p className="mt-1.5 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
-                      Retrouvez toutes les vidéos officielles de Bonne Humeur Média.
-                    </p>
-                    <span className="mt-5 flex items-center gap-1.5 text-sm font-bold text-guinea-red">
-                      Voir les vidéos
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </Link>
-                )}
-              </Reveal>
-
-              <Reveal delay={120} className="flex flex-col">
-                <aside className="flex h-full flex-col gap-4 rounded-2xl border border-neutral-200 bg-surface p-5 dark:border-white/10 dark:bg-night-800">
-                  <h2 className="flex items-center gap-2 font-display text-sm font-extrabold uppercase tracking-widest text-guinea-red">
-                    <Newspaper className="h-4 w-4" />
-                    Dernières actualités
-                  </h2>
-                  {sideArticles.length === 0 ? (
-                    <p className="rounded-xl bg-neutral-100 px-4 py-6 text-center text-sm text-neutral-500 dark:bg-white/5 dark:text-neutral-400">
-                      Aucune actualité publiée pour le moment.
-                    </p>
-                  ) : (
-                    sideArticles.map((article) => (
-                      <Link
-                        key={article.slug}
-                        href={`/actualites/${article.slug}`}
-                        className="group rounded-xl p-3 transition-colors hover:bg-neutral-100 dark:hover:bg-white/5"
-                      >
-                        {article.categories && (
-                          <span className="text-xs font-bold uppercase tracking-wider text-catink">
-                            {article.categories.name}
-                          </span>
-                        )}
-                        <p className="mt-1 line-clamp-2 text-sm font-bold leading-snug transition-colors group-hover:text-guinea-red">
-                          {article.title}
-                        </p>
-                        {article.published_at && (
-                          <span className="mt-1.5 flex items-center gap-1 text-xs text-neutral-400">
-                            <CalendarDays className="h-3 w-3" />
-                            {formatDate(article.published_at)}
-                          </span>
-                        )}
-                      </Link>
-                    ))
-                  )}
-                  <Link
-                    href="/actualites"
-                    className="mt-auto text-center text-sm font-bold text-guinea-red underline-offset-4 hover:underline"
-                  >
-                    Toutes les actualités →
-                  </Link>
-                </aside>
-              </Reveal>
-            </div>
+                </Reveal>
+              )
+            ) : sideArticles.length > 0 ? (
+              <Reveal className="flex flex-col lg:max-w-md">{heroAside}</Reveal>
+            ) : null}
           </section>
         );
       }

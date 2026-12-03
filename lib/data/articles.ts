@@ -88,7 +88,17 @@ export async function getPublishedArticles(
 
   let query = supabase
     .from("articles")
-    .select(PUBLIC_FIELDS, { count: "exact" })
+    .select(
+      // Filtre par catégorie (mission 03/12) : PostgREST filtre l'embarqué
+      // mais PAS la table parent sur un embed nullable — les articles SANS
+      // catégorie passaient TOUS les filtres et garnissaient chaque
+      // rubrique. `!inner` (jointure interne) réduit aux seuls articles
+      // de la catégorie réellement posée — jamais de remplissage croisé.
+      params.categorySlug
+        ? "*, categories!inner ( id, name, slug )"
+        : PUBLIC_FIELDS,
+      { count: "exact" }
+    )
     .eq("status", "published")
     .is("deleted_at", null) // corbeille 0035 : la RLS exclut déjà ; double garde
     .order("published_at", { ascending: false, nullsFirst: false });
