@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LiveSection from "@/components/home/LiveSection";
+import WebTvZone from "@/components/home/WebTvZone";
 import AdSlot from "@/components/publicite/AdSlot";
 import HomeSections from "@/components/home/HomeSections";
 import PartnerShowcase from "@/components/publicite/PartnerShowcase";
@@ -9,6 +10,10 @@ import { getSponsoredArticleIds } from "@/lib/data/ads-public";
 import { getFeaturedVideo, getLiveVideo, getPublishedVideos } from "@/lib/data/videos";
 import { getFeaturedArticles, getPublishedArticles } from "@/lib/data/articles";
 import { getCategories } from "@/lib/data/categories";
+import { getActiveBreakingNews } from "@/lib/data/breaking-news";
+import { classifyFlash } from "@/lib/flash/flash-core";
+import { buildCategoryBlocks } from "@/lib/home/home-rubriques";
+import type { FlashTickerItem } from "@/components/home/FlashTicker";
 import { getPublishedDesignCached } from "@/lib/design/data";
 import { DEFAULT_DESIGN } from "@/lib/design/default";
 
@@ -21,9 +26,18 @@ import { DEFAULT_DESIGN } from "@/lib/design/default";
  * Studio de design : le rendu des sections vit dans HomeSections
  * (design publié) — la config absent/invalide = DEFAULT_DESIGN =
  * l'ordre historique EXACT. Le mobilier permanent (BreakingNews, bannière
- * pub haute, bandeau EN DIRECT, module Live) reste HORS config
- * (protection §8) et les positions pub home_inline/home_promo_strip
- * restent accrochées à leurs sections dans HomeSections.
+ * pub haute, bandeau EN DIRECT, module Live, zone Web TV, « À la minute »,
+ * blocs rubriques) reste HORS config (protection §8) et les positions pub
+ * home_inline/home_promo_strip restent accrochées à leurs sections dans
+ * HomeSections.
+ *
+ * Mission « structure Espoir Media 224 » (03/12) : la Une passe en
+ * éditoriale 1 principal + 2 secondaires, une zone Web TV permanente
+ * présente la chaîne et les émissions, une liste « À la minute » donne
+ * la chronologie récente (flashs réels en tête) et des blocs rubriques
+ * partagent les derniers articles par catégorie réelle. Toutes les
+ * données viennent des lectures publiques préexistantes : aucune
+ * écriture, aucune migration, aucune nouvelle source.
  */
 export const revalidate = 120;
 
@@ -31,19 +45,46 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
+/** Flashs affichés dans « À la minute » (en tête) — liste bornée. */
+const MAX_MINUTE_FLASHES = 3;
+
 export default async function HomePage() {
   const design = (await getPublishedDesignCached()).config ?? DEFAULT_DESIGN;
 
+  // Liste élargie des récents : le héro en garde 4 (comportement
+  // historique exact), « À la minute » en exploite davantage sans
+  // requête supplémentaire. La fenêtre de rubriques est une lecture
+  // distincte (buildCategoryBlocks relit exactement par catégorie).
   const [liveVideo, featuredVideo, videos, featuredArticles, latestArticles, sponsoredIds, categories] =
     await Promise.all([
       getLiveVideo(),
       getFeaturedVideo(),
       getPublishedVideos(6),
       getFeaturedArticles(3),
-      getPublishedArticles({ perPage: 4 }),
+      getPublishedArticles({ perPage: 12 }),
       getSponsoredArticleIds(),
       getCategories(),
     ]);
+
+  // ─── Mobilier permanent (lecture seule, même gardes que BreakingNews) ───
+  const [breakingNews, categoryBlocks] = await Promise.all([
+    getActiveBreakingNews(),
+    buildCategoryBlocks(categories),
+  ]);
+  const nowIso = new Date().toISOString();
+  const flashItems: FlashTickerItem[] = breakingNews
+    .filter((item) => {
+      const state = classifyFlash(nowIso, item.is_active, item.start_at, item.end_at);
+      return state === "active" || state === "active_no_expiry";
+    })
+    .slice(0, MAX_MINUTE_FLASHES)
+    .map((item) => ({
+      id: item.id,
+      content: item.content,
+      link: item.link,
+      end_at: item.end_at,
+      level: item.level,
+    }));
 
   const hasContent = featuredVideo !== null || latestArticles.items.length > 0;
 
@@ -75,6 +116,10 @@ export default async function HomePage() {
       {/* ─── Section « EN DIRECT » YouTube (module live — mobilier permanent) ─── */}
       <LiveSection />
 
+      {/* ─── Zone Web TV (mobilier permanent) : chaîne officielle + page
+          vidéos + vidéo à la une RÉELLE seule — jamais de faux direct ─── */}
+      <WebTvZone featuredVideo={featuredVideo} />
+
       <HomeSections
         design={design}
         data={{
@@ -85,6 +130,9 @@ export default async function HomePage() {
           categoryIdBySlug: categories.map((c) => ({ slug: c.slug, name: c.name })),
           sponsoredIds,
           hasContent,
+          minuteArticles: latestArticles.items,
+          flashItems,
+          categoryBlocks,
         }}
       />
 

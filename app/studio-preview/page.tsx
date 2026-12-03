@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Radio } from "lucide-react";
 import BreakingNews from "@/components/home/BreakingNews";
 import LiveSection from "@/components/home/LiveSection";
+import WebTvZone from "@/components/home/WebTvZone";
 import HomeSections from "@/components/home/HomeSections";
 import AdSlot from "@/components/publicite/AdSlot";
 import Header from "@/components/layout/Header";
@@ -14,6 +15,10 @@ import { DEFAULT_DESIGN } from "@/lib/design/default";
 import { getLiveVideo, getFeaturedVideo, getPublishedVideos } from "@/lib/data/videos";
 import { getFeaturedArticles, getPublishedArticles } from "@/lib/data/articles";
 import { getCategories } from "@/lib/data/categories";
+import { getActiveBreakingNews } from "@/lib/data/breaking-news";
+import { classifyFlash } from "@/lib/flash/flash-core";
+import { buildCategoryBlocks } from "@/lib/home/home-rubriques";
+import type { FlashTickerItem } from "@/components/home/FlashTicker";
 import { getSponsoredArticleIds } from "@/lib/data/ads-public";
 
 /**
@@ -53,11 +58,31 @@ export default async function StudioPreviewPage() {
       getFeaturedVideo(),
       getPublishedVideos(6),
       getFeaturedArticles(3),
-      getPublishedArticles({ perPage: 4 }),
+      getPublishedArticles({ perPage: 12 }),
       getSponsoredArticleIds(),
       getCategories(),
     ]);
   const hasContent = featuredVideo !== null || latestArticles.items.length > 0;
+
+  // Mobilier permanent — aperçu fidèle (lecture seule, échec = vide).
+  const [breakingNews, categoryBlocks] = await Promise.all([
+    getActiveBreakingNews(),
+    buildCategoryBlocks(categories),
+  ]);
+  const nowIso = new Date().toISOString();
+  const flashItems: FlashTickerItem[] = breakingNews
+    .filter((item) => {
+      const state = classifyFlash(nowIso, item.is_active, item.start_at, item.end_at);
+      return state === "active" || state === "active_no_expiry";
+    })
+    .slice(0, 3)
+    .map((item) => ({
+      id: item.id,
+      content: item.content,
+      link: item.link,
+      end_at: item.end_at,
+      level: item.level,
+    }));
 
   return (
     <>
@@ -81,6 +106,8 @@ export default async function StudioPreviewPage() {
         </Link>
       )}
       <LiveSection />
+      {/* Aperçu fidèle : la zone Web TV permanente (comme en page publique) */}
+      <WebTvZone featuredVideo={featuredVideo} />
       <HomeSections
         design={draft}
         data={{
@@ -91,6 +118,9 @@ export default async function StudioPreviewPage() {
           categoryIdBySlug: categories.map((c) => ({ slug: c.slug, name: c.name })),
           sponsoredIds,
           hasContent,
+          minuteArticles: latestArticles.items,
+          flashItems,
+          categoryBlocks,
         }}
       />
       <div className="flex flex-col items-center justify-between gap-3 px-4 pb-14 text-center text-xs text-neutral-400">

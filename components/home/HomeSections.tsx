@@ -4,7 +4,12 @@ import { CalendarDays, Newspaper, SquarePlay, ArrowRight } from "lucide-react";
 import HeroPlayer from "@/components/home/HeroPlayer";
 import VideosGrid from "@/components/home/VideosGrid";
 import B2BCta from "@/components/home/B2BCta";
-import ArticleCard from "@/components/shared/ArticleCard";
+import FeaturedEditorial from "@/components/home/FeaturedEditorial";
+import LatestMinuteList from "@/components/home/LatestMinuteList";
+import CategoryBlocks, {
+  type CategoryBlockData,
+} from "@/components/home/CategoryBlocks";
+import type { FlashTickerItem } from "@/components/home/FlashTicker";
 import EmptyState from "@/components/shared/EmptyState";
 import Reveal from "@/components/shared/Reveal";
 import AdSlot from "@/components/publicite/AdSlot";
@@ -59,6 +64,13 @@ export interface HomeSectionsData {
   /** IDs des articles sponsorisés (badge « Partenariat »). */
   sponsoredIds: string[];
   hasContent: boolean;
+  /** ─── Mobilier permanent de l'accueil (mission 03/12, hors Studio) ───
+   *  Liste « À la minute » (10 derniers) + flashs réels + blocs
+   *  rubriques. Tous les champs sont optionnels : la prévisualisation
+   *  du Studio peut les omittre sans casser. */
+  minuteArticles?: ArticleWithRelations[];
+  flashItems?: FlashTickerItem[];
+  categoryBlocks?: CategoryBlockData[];
 }
 
 export default function HomeSections({
@@ -68,7 +80,7 @@ export default function HomeSections({
   design: DesignConfig;
   data: HomeSectionsData;
 }) {
-  const sideArticles = data.latestArticles;
+  const sideArticles = data.latestArticles.slice(0, 4);
   const sponsored = new Set(data.sponsoredIds);
 
   // Sections visibles, dans l'ordre choisi par l'administrateur.
@@ -181,13 +193,10 @@ export default function HomeSections({
                 subtitle={subtitle ?? "Société, politique, économie, culture — l'information vérifiée, en direct de Conakry."}
               />
             </div>
-            <div className={`grid gap-5 ${cols}`}>
-              {data.featuredArticles.map((article) => (
-                <Reveal key={article.id}>
-                  <ArticleCard article={article} sponsored={sponsored.has(article.id)} />
-                </Reveal>
-              ))}
-            </div>
+            {/* UNE éditoriale 1 principal + 2 secondaires (mission 03/12)
+                — les mêmes articles réels, une hiérarchie visuelle plus
+                forte ; les données et l'emplacement pub restent identiques. */}
+            <FeaturedEditorial articles={data.featuredArticles} sponsored={sponsored} />
           </section>
         );
       }
@@ -279,18 +288,66 @@ export default function HomeSections({
            bannière en ligne suit « featured », le bandeau suit « videos »
            (ordre par défaut = rendu historique identique). Si la direction
            masque une section, son emplacement pub suit (aucun emplacement
-           orphelin) — les AUTRES emplacements restent. */}
-      {visible.map((s) => (
-        <Fragment key={s.id}>
-          {renderSection(s)}
-          {s.id === "featured" && (
-            <AdSlot key="ad-inline" code="home_inline" className="mx-auto max-w-7xl px-4 sm:px-6" />
-          )}
-          {s.id === "videos" && (
-            <AdSlot key="ad-promo" code="home_promo_strip" className="mx-auto max-w-7xl px-4 sm:px-6" />
-          )}
-        </Fragment>
-      ))}
+           orphelin) — les AUTRES emplacements restent.
+
+           MOBILIER PERMANENT (mission 03/12, hors config Studio §8) :
+           « À la minute » + blocs rubriques, insérés juste APRÈS la
+           section « featured » (ou après le héro si elle est masquée,
+           sinon en toute fin) — l'ordre Studio des autres sections reste
+           respecté et la prévisualisation du Studio reflète le résultat. */}
+      {(() => {
+        const furniture =
+          data.hasContent &&
+          ((data.minuteArticles?.length ?? 0) > 0 ||
+            (data.flashItems?.length ?? 0) > 0 ||
+            (data.categoryBlocks?.length ?? 0) > 0) ? (
+            <Fragment>
+              {(data.minuteArticles?.length ?? 0) > 0 && (
+                <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6">
+                  <LatestMinuteList
+                    articles={data.minuteArticles ?? []}
+                    flashes={data.flashItems ?? []}
+                  />
+                </section>
+              )}
+              {(data.categoryBlocks?.length ?? 0) > 0 && (
+                <CategoryBlocks
+                  blocks={data.categoryBlocks ?? []}
+                  sponsoredIds={data.sponsoredIds}
+                />
+              )}
+            </Fragment>
+          ) : null;
+
+        const featuredVisible = visible.some((s) => s.id === "featured");
+        let furniturePlaced = false;
+        const placeFurniture = () => {
+          furniturePlaced = true;
+          return furniture;
+        };
+
+        const rendered = visible.map((s, index) => {
+          const isFeatured = s.id === "featured" && furniture && !furniturePlaced;
+          const isLast = index === visible.length - 1;
+          // Héro visible sans « featured » : le mobilier suit le héro.
+          const afterHero = s.id === "hero" && !featuredVisible && furniture && !furniturePlaced;
+          return (
+            <Fragment key={`${s.id}-${index}`}>
+              {renderSection(s)}
+              {s.id === "featured" && (
+                <AdSlot key="ad-inline" code="home_inline" className="mx-auto max-w-7xl px-4 sm:px-6" />
+              )}
+              {isFeatured && placeFurniture()}
+              {afterHero && placeFurniture()}
+              {s.id === "videos" && (
+                <AdSlot key={"ad-promo-" + index} code="home_promo_strip" className="mx-auto max-w-7xl px-4 sm:px-6" />
+              )}
+              {isLast && !furniturePlaced && furniture}
+            </Fragment>
+          );
+        });
+        return rendered;
+      })()}
     </>
   );
 }
